@@ -1,14 +1,20 @@
 import { meta } from './workspace'
-import type { State } from './types'
+import { seedGauges } from '../domain/gauges'
+import type { GaugeChange, State } from './types'
 
 const key = meta.slug + ':workspace:v1'
+
+function readGauges(data: { gauges?: unknown }): GaugeChange[] {
+  if (!Array.isArray(data.gauges)) return structuredClone(seedGauges)
+  return data.gauges.filter(gauge => gauge && typeof gauge === 'object' && Number.isFinite(Number(gauge.minute)))
+}
 
 export function readState(): State | undefined {
   try {
     const data = JSON.parse(localStorage.getItem(key) ?? 'null')
     if (!data || !Array.isArray(data.items) || !Array.isArray(data.runs) || !Array.isArray(data.handoffs)) return
     if (!['operator', 'reviewer', 'reader'].includes(data.role)) return
-    return data
+    return { ...data, gauges: readGauges(data) }
   } catch {
     return undefined
   }

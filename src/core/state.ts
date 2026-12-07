@@ -1,12 +1,13 @@
 import { fields, seedRecords } from '../domain/records'
 import { controls } from '../domain/controls'
+import { asDatum, seedGauges, validateGauge } from '../domain/gauges'
 import { readState, writeState } from './storage'
 import { evaluate } from '../domain/analysis'
 import { validateFields } from './validation'
-import type { Item, Parameters, Role, Snapshot, State } from './types'
+import type { GaugeChange, Item, Parameters, Role, Snapshot, State } from './types'
 
 export function createWorkspace() {
-  let current: State = readState() ?? { items: structuredClone(seedRecords), runs: [], handoffs: [], role: 'operator' }
+  let current: State = readState() ?? { items: structuredClone(seedRecords), gauges: structuredClone(seedGauges), runs: [], handoffs: [], role: 'operator' }
   const observers = new Set<() => void>()
 
   function commit(next: State) {
@@ -38,6 +39,33 @@ export function createWorkspace() {
       if (current.role !== 'operator') return '当前身份仅可查看原始记录。'
       return commit({ ...current, items: current.items.filter(item => item.id !== id) })
     },
+    saveGauge(source: GaugeChange) {
+      if (current.role !== 'operator') return '当前身份仅可查看原始记录。'
+      const gauge: GaugeChange = {
+        id: source.id,
+        minute: source.minute === '' ? '' : Number(source.minute),
+        logOffset: source.logOffset === '' ? '' : Number(source.logOffset),
+        oldReading: source.oldReading === '' ? '' : Number(source.oldReading),
+        newReading: source.newReading === '' ? '' : Number(source.newReading),
+        note: source.note.trim(),
+      }
+      const error = validateGauge(gauge)
+      if (error) return error
+      if (gauge.id && current.gauges.some(existing => existing.id === gauge.id)) {
+        return commit({ ...current, gauges: current.gauges.map(existing => existing.id === gauge.id ? gauge : existing) })
+      }
+      // 同一时刻只允许一条换尺登记：重试登记覆盖原记录，差值不会重复扣减。
+      const duplicate = current.gauges.find(existing => existing.minute === gauge.minute)
+      if (duplicate) {
+        const merged = { ...gauge, id: duplicate.id }
+        return commit({ ...current, gauges: current.gauges.map(existing => existing.id === duplicate.id ? merged : existing) })
+      }
+      return commit({ ...current, gauges: [...current.gauges, { ...gauge, id: crypto.randomUUID() }] })
+    },
+    removeGauge(id: string) {
+      if (current.role !== 'operator') return '当前身份仅可查看原始记录。'
+      return commit({ ...current, gauges: current.gauges.filter(gauge => gauge.id !== id) })
+    },
     run(parameters: Parameters, scenario: string, selected: string[]) {
       if (current.role === 'reader') return '访客仅可查看已有结论。'
       const items = current.items.filter(item => selected.includes(item.id))
@@ -45,13 +73,18 @@ export function createWorkspace() {
       const error = validateFields(controls, parameters)
       if (error) return error
       try {
+        const datum = asDatum(parameters.datum)
+        const inputs = items.map(item => item.name + ' · ' + item.id)
+        if (datum !== '不校正' && current.gauges.length) {
+          inputs.push(`换尺校正依据：${datum}（已登记 ${current.gauges.length} 次换尺）`)
+        }
         const run: Snapshot = {
           id: crypto.randomUUID(),
           at: new Date().toISOString(),
           scenario,
           parameters: { ...parameters },
-          inputs: items.map(item => item.name + ' · ' + item.id),
-          result: evaluate(items, parameters),
+          inputs,
+          result: evaluate(items, parameters, current.gauges),
         }
         return commit({ ...current, runs: [run, ...current.runs] })
       } catch {

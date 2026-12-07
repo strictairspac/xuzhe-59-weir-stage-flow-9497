@@ -9,6 +9,7 @@ import { useWorkspace, workspace } from '../store'
 import SectionHead from '../components/SectionHead.vue'
 import RecordTable from '../components/RecordTable.vue'
 import RecordEditor from '../components/RecordEditor.vue'
+import GaugePanel from '../components/GaugePanel.vue'
 
 const app = useWorkspace()
 const query = ref('')
@@ -33,6 +34,7 @@ const visible = computed(() => matchingRecords(app.state.items, query.value, gro
       </div>
       <RecordTable :items="visible" :fields="fields" :editable="editable" @edit="edited = $event" />
     </section>
+    <GaugePanel />
     <RecordEditor v-if="edited && editable" :source="edited" :on-save="workspace.save" :on-remove="workspace.remove" @close="edited = undefined" />
   </main>
 </template>

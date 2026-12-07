@@ -14,6 +14,12 @@ const values = ref({ ...scenarios[0].values })
 const excluded = ref<string[]>([])
 const error = ref('')
 const run = computed(() => app.state.runs[0])
+const gaugeHint = computed(() => {
+  const gauges = app.state.gauges
+  if (!gauges.length) return '尚未登记换尺，可在「时间与读尺」页登记。'
+  const minutes = [...gauges].sort((a, b) => Number(a.minute) - Number(b.minute)).map(gauge => `第 ${gauge.minute} 分钟`).join('、')
+  return `已登记 ${gauges.length} 次换尺（${minutes}）。在「换尺校正依据」中选定安装簿差值或同水面比对后，结果会标出另一种算法差多少。`
+})
 function choose(index: number) {
   scenarioIndex.value = index
   values.value = { ...scenarios[index].values }
@@ -38,6 +44,7 @@ function submit() {
           <FieldInput v-for="field in controls" :key="field.key" :field="field" :value="values[field.key] ?? ''"
             @change="values[field.key] = $event" />
         </div>
+        <small class="gauge-hint">{{ gaugeHint }}</small>
         <fieldset class="checklist"><legend>输入记录</legend>
           <label v-for="item in app.state.items" :key="item.id"><input type="checkbox" :checked="!excluded.includes(item.id)" @change="toggle(item.id)" />{{ item.name }}</label>
         </fieldset>

@@ -7,10 +7,12 @@ export const controls: Field[] = [
   {key: 'error', label: '水头读尺误差', type: 'number', unit: 'mm', min: 0, max: 20, step: 0.1},
   {key: 'calibrated', label: '率定水头上限', type: 'number', unit: 'mm', min: 5, max: 250, step: 1},
   {key: 'maxGap', label: '允许积分的采样间隔', type: 'number', unit: '分钟', min: 0.1, max: 30, step: 0.1},
+  {key: 'datum', label: '换尺校正依据', type: 'select', options: ['不校正', '安装簿差值', '同水面比对']},
 ]
 
 export const scenarios: Scenario[] = [
-  {name: '矩形板常规读尺', description: '台架系数 0.60，允许最多 5 分钟间隔。', values: {shape: '矩形堰', zero: 95, coefficient: 0.6, error: 2, calibrated: 80, maxGap: 5}},
-  {name: '三角板小流量对照', description: '保持水位序列不变，仅作为同水头换算演示，采用三角板对应率定系数。', values: {shape: '90° 三角堰', zero: 100, coefficient: 1.4, error: 2, calibrated: 60, maxGap: 5}},
-  {name: '紧采样审核', description: '只累计间隔不超过 3 分钟的矩形板读数。', values: {shape: '矩形堰', zero: 95, coefficient: 0.6, error: 2, calibrated: 80, maxGap: 3}},
+  {name: '矩形板常规读尺', description: '台架系数 0.60，允许最多 5 分钟间隔。', values: {shape: '矩形堰', zero: 95, coefficient: 0.6, error: 2, calibrated: 80, maxGap: 5, datum: '不校正'}},
+  {name: '三角板小流量对照', description: '保持水位序列不变，仅作为同水头换算演示，采用三角板对应率定系数。', values: {shape: '90° 三角堰', zero: 100, coefficient: 1.4, error: 2, calibrated: 60, maxGap: 5, datum: '不校正'}},
+  {name: '紧采样审核', description: '只累计间隔不超过 3 分钟的矩形板读数。', values: {shape: '矩形堰', zero: 95, coefficient: 0.6, error: 2, calibrated: 80, maxGap: 3, datum: '不校正'}},
+  {name: '换尺校正复算', description: '第 4 分钟换尺：按安装簿差值 2 mm 校正新尺读数，并标出同水面比对算法差多少。', values: {shape: '矩形堰', zero: 95, coefficient: 0.6, error: 2, calibrated: 80, maxGap: 5, datum: '安装簿差值'}},
 ]
